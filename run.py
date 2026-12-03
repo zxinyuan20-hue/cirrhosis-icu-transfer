@@ -16,6 +16,7 @@ STAGES = {
     "supplement": ["50_transfer_history_support", "53_history_extension_features",
                    "54_history_extension_model develop", "54_history_extension_model evaluate",
                    "63_transfer_audit_v9", "69_close_science_v10"],
+    "extension": ["76_temporal_capacity", "77_extension_figures"],
     "figures": ["standard_figures", "46_ridge_shap", "65_optimization_figure", "70_final_figures_v10", "69_close_science_v10 --plot-only"]
 }
 

@@ -1,0 +1,17 @@
+name: Publish the version 1.1 code release
+on:
+  push:
+    tags: ['v1.1']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the tagged archive for Zenodo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create v1.1 --repo "$GITHUB_REPOSITORY" --verify-tag
+          --title "v1.1 — Temporal validation and simulated review capacity"
+          --notes "Code for the early-era ridge refit, external and later-era evaluation, review yield, hospital and demographic descriptions, and worked examples from Table S8."

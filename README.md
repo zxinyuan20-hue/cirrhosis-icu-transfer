@@ -69,7 +69,7 @@ Pass raw measurements in the units listed in [the predictor dictionary](specific
 | External full-model AUROC | 0.818 |
 | External paired AUROC gain from laboratory values | 0.101 (95% CI 0.071–0.129) |
 | External paired gain with availability indicators in both models | 0.106 (0.077–0.134) |
-| Retrospective 20% within-hospital quota | 570 slots across 170 hospitals; full, compact and bedside rankings flagged 115, 107 and 84 subsequent deaths |
+| Retrospective 20% within-hospital quota | 570 slots across 170 hospitals; full, compact and bedside rankings identified 115, 107 and 84 subsequent deaths |
 
 `scripts/check_anchors.py` checks these values at manuscript precision. For model compression, the primary MIMIC-IV comparison uses compact minus **fixed full ridge**. Table S5 uses compact minus the **algorithm-selection procedure** in development. In eICU the selected and fixed full models give identical scores.
 
@@ -85,3 +85,11 @@ Pass raw measurements in the units listed in [the predictor dictionary](specific
 ## Release verification
 
 For version 1.0 we ran the extraction pipeline against the study databases and compared the resulting pretransfer feature files with the frozen analysis inputs. The 2,269 MIMIC-IV admissions matched on all 49 fields and the 3,198 eICU admissions matched on all 47 fields, with the same row order. Using the saved study predictions, we reproduced the external full-model AUROC (0.8182). Using the frozen study inputs and saved analysis outputs, we regenerated six main and eight supplementary figures. The scoring implementation matched the native fitted estimators for all 15 synthetic case/model combinations (maximum absolute probability difference 2.23e-16 or less). The release checks did not repeat the full nested model search.
+
+## Version 1.1 supplementary analyses
+
+After running the extraction, development and evaluation stages, run `python run.py extension`. The two stages reuse the frozen transfer admissions and primary predictions. The first refits the 15-input ridge equation using early MIMIC-IV admissions, estimates performance in later independent MIMIC-IV patients and in eICU, and derives descriptive race/ethnicity, hospital and review-quota summaries. The second draws updated Figure 5 and Figures S9 and S10. If running the complete pipeline, the extension figures are in their own directory, `outputs/publication/extension_v16_figures/`.
+
+For the temporal analysis, MIMIC-IV patient anchor groups supply bounds on calendar year. Training requires an upper discharge-year bound through 2013. Later evaluation requires a lower transfer-year bound from 2014 and excludes patients seen in early training. Uncertain admissions stay out of both sets. All tuning and preprocessing for the refit use early data. The analysis does not require exact calendar years or another algorithm search.
+
+To reproduce the synthetic examples from a local copy of the published supplement, run `python scripts/78_worked_examples.py --supplement "Additional file 2.docx"`. Risks use the rounded Table S8 coefficients. No patient records or hospital-specific predictions are distributed.
