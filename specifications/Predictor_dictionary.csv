@@ -1,0 +1,31 @@
+database,variable,unit,transform,valid_range,time_window,source,record_time
+mimiciv,age_years,years,cap at 90,adult >=18,at departure,icustay_detail.admission_age,
+mimiciv,icu_hours,hours,log(1 + hours),nonnegative,at departure,icustays.intime/outtime,
+mimiciv,hr,beats/min,hr,"[20, 250]","last valid in ICU, up to 24 h",chartevents.220045,storetime
+mimiciv,map,mmHg,map,"[20, 200]","last valid in ICU, up to 24 h",chartevents.220052 / 220181,storetime
+mimiciv,rr,breaths/min,rr,"[3, 85]","last valid in ICU, up to 24 h",chartevents.220210,storetime
+mimiciv,spo2,%,spo2,"[50, 100]","last valid in ICU, up to 24 h",chartevents.220277,storetime
+mimiciv,alb,g/dL,alb,"[0.3, 7]","last valid in ICU, up to 48 h",labevents.50862,storetime
+mimiciv,bili,mg/dL,log_bili,"[0.05, 100]","last valid in ICU, up to 48 h",labevents.50885,storetime
+mimiciv,inr,ratio,log_inr,"[0.5, 30]","last valid in ICU, up to 48 h",labevents.51237,storetime
+mimiciv,cr,mg/dL,log_cr,"[0.1, 35]","last valid in ICU, up to 48 h",labevents.50912,storetime
+mimiciv,na,mmol/L,na,"[90, 200]","last valid in ICU, up to 48 h",labevents.50983,storetime
+mimiciv,bun,mg/dL,log_bun,"[1, 350]","last valid in ICU, up to 48 h",labevents.51006,storetime
+mimiciv,plt,10^3/uL,log_plt,"[1, 2000]","last valid in ICU, up to 48 h",labevents.51265,storetime
+mimiciv,wbc,10^3/uL,log_wbc,"[0.05, 300]","last valid in ICU, up to 48 h",labevents.51301,storetime
+mimiciv,hb,g/dL,hb,"[1, 25]","last valid in ICU, up to 48 h",labevents.51222,storetime
+eicu,age_years,years,cap at 90,adult >=18,at departure,patient.age,
+eicu,icu_hours,hours,log(1 + hours),nonnegative,at departure,patient.unitdischargeoffset,
+eicu,hr,beats/min,hr,"[20, 250]","last valid in ICU, up to 24 h",pivoted_vital.heartrate,entryoffset
+eicu,map,mmHg,map,"[20, 200]","last valid in ICU, up to 24 h",pivoted_vital.ibp_mean / nibp_mean,entryoffset
+eicu,rr,breaths/min,rr,"[3, 85]","last valid in ICU, up to 24 h",pivoted_vital.respiratoryrate,entryoffset
+eicu,spo2,%,spo2,"[50, 100]","last valid in ICU, up to 24 h",pivoted_vital.spo2,entryoffset
+eicu,alb,g/dL,alb,"[0.3, 7]","last valid in ICU, up to 48 h",lab.albumin,labresultrevisedoffset
+eicu,bili,mg/dL,log_bili,"[0.05, 100]","last valid in ICU, up to 48 h",lab.total bilirubin,labresultrevisedoffset
+eicu,inr,ratio,log_inr,"[0.5, 30]","last valid in ICU, up to 48 h",lab.PT - INR,labresultrevisedoffset
+eicu,cr,mg/dL,log_cr,"[0.1, 35]","last valid in ICU, up to 48 h",lab.creatinine,labresultrevisedoffset
+eicu,na,mmol/L,na,"[90, 200]","last valid in ICU, up to 48 h",lab.sodium,labresultrevisedoffset
+eicu,bun,mg/dL,log_bun,"[1, 350]","last valid in ICU, up to 48 h",lab.BUN,labresultrevisedoffset
+eicu,plt,10^3/uL,log_plt,"[1, 2000]","last valid in ICU, up to 48 h",lab.platelets x 1000,labresultrevisedoffset
+eicu,wbc,10^3/uL,log_wbc,"[0.05, 300]","last valid in ICU, up to 48 h",lab.WBC x 1000,labresultrevisedoffset
+eicu,hb,g/dL,hb,"[1, 25]","last valid in ICU, up to 48 h",lab.Hgb,labresultrevisedoffset

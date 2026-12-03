@@ -1,0 +1,117 @@
+{
+  "dataset": "5368cbf7ca6c9d315a3a6a2fbe296d9b9fe533db5835ba34fb08c16e24ac7e79",
+  "protocol": "3ceae237b77429009168ff6940ba73b07009fd3d1c84d4c91e0dd88bf58ce352",
+  "ordered_features": [
+    "patient_age",
+    "icu_hours",
+    "hr",
+    "map",
+    "rr",
+    "spo2",
+    "alb",
+    "log_bili",
+    "log_inr",
+    "log_cr",
+    "na",
+    "log_bun",
+    "log_plt",
+    "log_wbc",
+    "hb"
+  ],
+  "seed": 20261202,
+  "folds": "d016ca5b6297ad021b107881473a1dbbe1c8b466dcbd8aab8ccda7f185f8443d",
+  "defaults": {
+    "Ridge": {
+      "C": 1.0
+    },
+    "ElasticNet": {
+      "C": 0.3,
+      "l1_ratio": 0.5
+    },
+    "GAM": {
+      "knots": 3,
+      "C": 0.1
+    },
+    "RF": {
+      "max_depth": 4,
+      "min_samples_leaf": 20,
+      "max_features": 0.7
+    },
+    "ExtraTrees": {
+      "max_depth": 4,
+      "min_samples_leaf": 20,
+      "max_features": 0.7
+    },
+    "XGBoost": {
+      "max_depth": 2,
+      "learning_rate": 0.04,
+      "min_child_weight": 10,
+      "reg_lambda": 5.0
+    },
+    "LightGBM": {
+      "num_leaves": 7,
+      "min_child_samples": 30,
+      "learning_rate": 0.04
+    },
+    "CatBoost": {
+      "depth": 3,
+      "learning_rate": 0.04,
+      "l2_leaf_reg": 5.0
+    },
+    "SVM": {
+      "C": 1.0,
+      "gamma": "scale"
+    }
+  },
+  "ridge_C": [
+    0.01,
+    0.02,
+    0.04,
+    0.08,
+    0.16,
+    0.32,
+    0.64,
+    1,
+    1.25,
+    2.5,
+    5,
+    10
+  ],
+  "packages": {
+    "numpy": "2.3.5",
+    "pandas": "2.2.3",
+    "scikit-learn": "1.6.1",
+    "xgboost": "3.0.2",
+    "lightgbm": "4.6.0",
+    "catboost": "1.2.8",
+    "optuna": "4.2.1"
+  },
+  "rank_forest": {
+    "trees": 64,
+    "max_depth": 4,
+    "min_samples_leaf": 12,
+    "max_features": 0.7,
+    "patient_bootstraps": 30,
+    "oob_permutations_per_feature": 1
+  },
+  "full_inner_seed": 20261208,
+  "ridge_C_grid": [
+    0.01,
+    0.02,
+    0.04,
+    0.08,
+    0.16,
+    0.32,
+    0.64,
+    1,
+    1.25,
+    2.5,
+    5,
+    10
+  ],
+  "other_families_search_domains": "def suggest(t,name):\n    f=t.suggest_float\n    cat=t.suggest_categorical\n    if name=='ElasticNet':return dict(C=f('C',.01,10,log=True),l1_ratio=f('l1_ratio',.1,.9))\n    if name=='GAM':return dict(C=f('C',.01,1,log=True),knots=cat('knots',[3,4]))\n    if name in ['RF','ExtraTrees']:return dict(max_depth=t.suggest_int('max_depth',3,6),min_samples_leaf=cat('min_samples_leaf',[10,20,40]),max_features=cat('max_features',[.5,.7,1.]))\n    if name=='XGBoost':return dict(max_depth=t.suggest_int('max_depth',2,3),learning_rate=f('learning_rate',.02,.08),min_child_weight=cat('min_child_weight',[5,10,20]),reg_lambda=f('reg_lambda',2,10))\n    if name=='LightGBM':return dict(num_leaves=cat('num_leaves',[4,7,12]),min_child_samples=cat('min_child_samples',[20,40,60]),learning_rate=f('learning_rate',.02,.08))\n    if name=='CatBoost':return dict(depth=t.suggest_int('depth',2,4),learning_rate=f('learning_rate',.02,.08),l2_leaf_reg=f('l2_leaf_reg',2,10))\n    return dict(C=f('C',.1,10,log=True),gamma=f('gamma',.01,1,log=True))",
+  "selection": "def run_fold(k):\n    f,x,y,g=load_dev()\n    if k<6:a,b=splits(y,g,5,SEED)[k-1]\n    else:a=np.arange(len(y));b=np.array([],int)\n    z=x[a];v=y[a];groups=g[a]\n    inner=splits(v,groups,4,SEED+k)\n    cache={};rows=[]\n    def assess(name,p,width=15):\n        key=(name,json.dumps(p,sort_keys=True),width)\n        if key in cache:return cache[key]\n        oof=np.full(len(a),np.nan)\n        for j,(c,d) in enumerate(inner):\n            model=fit(name,p,z[c,:width],v[c],groups[c],SEED+k*100+j)\n            oof[d]=predict(model,z[d,:width])\n        assert np.isfinite(oof).all()\n        rec={'family':name,'width':width,'params':p,**metrics(v,oof)}\n        cache[key]=rec;rows.append(rec)\n        return rec\n    screen=[assess(name,p) for name,p in DEFAULT.items()]\n    family_order=list(DEFAULT)\n    def best_key(rec):return (-rec['auc'],rec['brier'],family_order.index(rec['family']))\n    ranked=sorted([rec for rec in screen if rec['family']!='Ridge'],key=best_key)\n    short=['Ridge']+[rec['family'] for rec in ranked[:2]]\n    best={}\n    for name in short:\n        if name=='Ridge':\n            opts=[assess(name,{'C':float(c)}) for c in CS]\n        else:\n            opts=[assess(name,DEFAULT[name])]\n            seen={tuple(sorted(DEFAULT[name].items()))}\n            study=optuna.create_study(direction='maximize',sampler=optuna.samplers.TPESampler(seed=SEED+k*20+family_order.index(name),n_startup_trials=4))\n            while len(opts)<12:\n                trial=study.ask();p=suggest(trial,name)\n                key=tuple(sorted(p.items()))\n                if key in seen:\n                    study.tell(trial,state=TrialState.PRUNED);continue\n                seen.add(key)\n                result=assess(name,p)\n                study.tell(trial,result['auc']);opts.append(result)\n        best[name]=min(opts,key=best_key)\n    near=[n for n in short if best[n]['auc']>=max(best[x]['auc'] for x in short)-.01]\n    low=min(best[n]['brier'] for n in near)\n    winner=next(n for n in DEFAULT if n in near and best[n]['brier']<=low+.002)\n    b6=min([assess('Ridge',{'C':float(c)},6) for c in CS],key=best_key)\n    specs={'B6':b6,'B15':best['Ridge'],'M15':best[winner]}\n    predictions={}\n    def fitted(rec):\n        return fit(rec['family'],rec['params'],z[:,:rec['width']],v,groups,SEED+k)\n    if len(b):\n        for rec in screen:\n            predictions['screen_'+rec['family']]=predict(fitted(rec),x[b])\n    for label,rec in specs.items():\n        model=fitted(rec)\n        if len(b):predictions[label]=predict(model,x[b,:rec['width']])\n        else:joblib.dump(model,I/(label+'_full.joblib'))\n    if len(b):pd.DataFrame(predictions,index=f.index[b]).to_pickle(I/f'outer_{k}.pkl')\n    save(O/f'trials_{k}.json',rows)\n    save(O/f'selection_{k}.json',{'fold':k,'shortlist':short,'winner':winner,'specs':specs,'screen':screen,'optimized':best})\n    print('Complete fold',k,'shortlist',short,'selected',winner,flush=True)",
+  "patient_grouped_calibration": "def fit(name,p,x,y,g,seed,iterative=False):\n    estimator=pipeline(name,p,seed,iterative)\n    if name=='SVM':\n        margin=np.empty(len(y))\n        for a,b in splits(y,g,3,seed):\n            part=pipeline(name,p,seed,iterative).fit(x[a],y[a])\n            margin[b]=part.decision_function(x[b])\n        cal=LogisticRegression(C=1e6,max_iter=2000).fit(margin[:,None],y)\n        return CalibratedSVM(estimator.fit(x,y),cal)\n    return estimator.fit(x,y)",
+  "compact_ranking": "def rank(x,y,g,seed):\n    rng=np.random.default_rng(seed)\n    unique,idx=np.unique(g,return_inverse=True)\n    order=np.arange(len(y))\n    scores=[]\n    for cycle in range(30):\n        counts=np.bincount(rng.integers(len(unique),size=len(unique)),minlength=len(unique))\n        a=np.repeat(order,counts[idx]);b=order[counts[idx]==0]\n        assert not np.intersect1d(g[a],g[b]).size and np.unique(y[b]).size==2\n        imp=SimpleImputer(strategy='median').fit(x[a])\n        tree=RandomForestClassifier(n_estimators=64,max_depth=4,min_samples_leaf=12,max_features=.7,n_jobs=1,random_state=seed+cycle)\n        tree.fit(imp.transform(x[a]),y[a]);v=imp.transform(x[b])\n        stack=np.tile(v,(x.shape[1]+1,1)).reshape(x.shape[1]+1,len(v),x.shape[1])\n        for j in range(x.shape[1]):stack[j+1,:,j]=rng.permutation(v[:,j])\n        pred=tree.predict_proba(stack.reshape(-1,x.shape[1]))[:,1].reshape(len(F)+1,-1)\n        auc=np.array([roc_auc_score(y[b],q) for q in pred])\n        scores.append(auc[0]-auc[1:])\n    avg=np.mean(scores,axis=0)\n    return np.argsort(-avg,kind='stable'),avg",
+  "compact_tuning": "def run_fold(k):\n    f,x,y,g=load_dev()\n    if k<=5:a,b=splits(y,g,5,SEED)[k-1]\n    else:a=np.arange(len(f));b=np.array([],int)\n    z=x[a];v=y[a];groups=g[a]\n    out=[]\n    for j,(c,d) in enumerate(splits(v,groups,4,SEED+k),1):\n        ranking,_=rank(z[c],v[c],groups[c],SEED+100*k+j)\n        for n in [6,8,10,12,15]:\n            cols=ranking[:n]\n            for strength in CS:\n                estimator=fit('Ridge',{'C':strength},z[c][:,cols],v[c],groups[c],SEED+k)\n                auc=roc_auc_score(v[d],predict(estimator,z[d][:,cols]))\n                out.append((j,n,strength,auc))\n    trials=pd.DataFrame(out,columns=['inner','k','strength','auc'])\n    table=trials.groupby(['k','strength']).auc.agg(['mean','sem']).reset_index()\n    best=table.sort_values(['mean','k','strength'],ascending=[False,True,True]).iloc[0]\n    eligible=table[table['mean']>=best['mean']-best['sem']]\n    min_k=int(eligible.k.min())\n    # Within the smallest acceptable prefix, prefer highest mean AUROC, then strongest penalty.\n    chosen=eligible[eligible.k==min_k].sort_values(['mean','strength'],ascending=[False,True]).iloc[0]\n    ranking,importance=rank(z,v,groups,SEED+100*k+9)\n    cols=ranking[:min_k]\n    p={'C':float(chosen.strength)}\n    model=fit('Ridge',p,z[:,cols],v,groups,SEED+k)\n    rec={'family':'Ridge','params':p,'features':[F[j] for j in cols],'ranking':[F[j] for j in ranking],\n         'mean_importance':dict(zip(F,importance)),'one_se_cut':float(best['mean']-best['sem'])}\n    if len(b):\n        pd.DataFrame({'C':predict(model,x[b][:,cols])},index=f.index[b]).to_pickle(I/f'compact_{k}.pkl')\n    else:joblib.dump(model,I/'compact_full.joblib')\n    trials.to_csv(O/f'compact_inner_{k}.csv',index=False)\n    save(O/f'compact_{k}.json',rec)\n    print('Compact fold',k,'retained',min_k,flush=True)"
+}

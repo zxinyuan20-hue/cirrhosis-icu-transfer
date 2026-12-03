@@ -1,0 +1,14 @@
+/data/
+/outputs/
+*.joblib
+*.pkl
+*.parquet
+.env
+.env.*
+.pgpass
+pgpass.conf
+__pycache__/
+*.py[cod]
+.venv/
+.ipynb_checkpoints/
+
